@@ -14,7 +14,7 @@ export default async(req)=>{
   let u; try{ u=await verify(req); }catch(r){ return r; }
   const txt=await req.text(); if(txt.length>1_500_000) return new Response("too large",{status:413});
   let body; try{ body=JSON.parse(txt); }catch{ return new Response("bad json",{status:400}); }
-  const store=getStore("students"); const cur=(await store.get(u.sub,{type:"json"}))||{keys:{},t:{}};
+  const store=getStore({name:"students",consistency:"strong"}); const cur=(await store.get(u.sub,{type:"json"}))||{keys:{},t:{}};
   const keys={...cur.keys}, t={...cur.t};
   for(const k of Object.keys(body.keys||{})){
     if(!k.startsWith("m8.")||k.startsWith("m8.__")) continue;
@@ -23,6 +23,7 @@ export default async(req)=>{
   }
   const saved={sub:u.sub,email:u.email,name:(keys["m8.profile"]&&keys["m8.profile"].name)||body.name||u.name,keys,t,updated:Date.now()};
   await store.setJSON(u.sub,saved);
-  return Response.json({keys,t});
+  const fb=((await getStore({name:"admin",consistency:"strong"}).get("grades",{type:"json"}))||{})[u.sub]||{};
+  return Response.json({keys,t,fb});
 };
 export const config={path:"/api/sync"};
