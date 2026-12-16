@@ -234,10 +234,18 @@ ruby{ruby-position:over} ruby rt{font:500 .52em var(--body);color:var(--muted);l
 .st-note p,.st-chat .b,.st-card .cl,.bub{white-space:normal}
 .st-store .board rt,.st-ad .adbar rt,.st-title rt,.st-profile th rt,.th-green .st-title rt,.th-orange .st-title rt,.st-ticket .th rt,.st-receipt .th rt,.sg-road rt,.sg-info rt,.sg-hours rt,.sg-quiet rt,.st-cal .st-title rt,.st-card rt{color:inherit;opacity:.85}
 
+/* test screens: blue progress so it is not confused with mastery green */
+.seq.tst i.done{background:#2b6fb3;border-color:#1d5287}
+#bwBar,#wBar{background:#2b6fb3!important}
+
 .bmstim{background:#fffdf6;border:2px solid var(--line);border-left:8px solid var(--gold);border-radius:14px;padding:12px 16px;display:grid;gap:4px}
 .bmstim .bmt{font:700 .8rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .bmstim .bml{font:600 1.15rem/1.9 var(--zhf)}
 .bmstim .bmg{font:500 .85rem var(--body);color:var(--muted);border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
+
+/* test screens: blue progress so it is not confused with mastery green */
+.seq.tst i.done{background:#2b6fb3;border-color:#1d5287}
+#bwBar,#wBar{background:#2b6fb3!important}
 
 /* ---- Handwriting ---- */
 .hwgrid{position:relative;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);background:#fff;max-width:100%}
@@ -798,6 +806,8 @@ async function clApi(path,body){
 function clApply(m){ /* write merged server state into localStorage and refresh app state */
   try{ Object.keys(m.keys||{}).forEach(k=>localStorage.setItem(k,JSON.stringify(m.keys[k]))); localStorage.setItem("m8.__t",JSON.stringify(m.t||{})); }catch(e){}
   S.profile=LS.get("m8.profile",null); S.rounds=LS.get("m8.rounds",[]); S.reviews=LS.get("m8.reviews",[]);
+  if(m.fb&&S.reviews.some(r=>m.fb[r.id])){ S.reviews.forEach(r=>{ const g=m.fb[r.id]; if(g){ r.status="reviewed"; r.score=g.score; r.pct=Math.round(g.score/4*100); r.comment=g.comment||""; } });
+    try{ localStorage.setItem("m8.reviews",JSON.stringify(S.reviews)); }catch(e){} }   // written directly so it is not re-sent as a student change
 }
 async function clSync(first){
   if(!CL.token||CL.busy){ if(CL.busy) CL.dirty=true; return; }
@@ -1476,7 +1486,7 @@ function renderPlacement(){
   app.innerHTML=`<div class="row" style="justify-content:space-between"><button class="ghost" id="plcBack">← Home</button><label class="small row" style="gap:6px"><input type="checkbox" id="plcFb" ${LS.get("m8.plc.fb",true)?"checked":""}> Show answers as I go (sections)</label></div>
   <section class="hero" style="grid-template-columns:auto 1fr">${monkey("happy",110)}<div><h2>${ttl("Placement test practice","w")}</h2><p>Same format as the year-end exam: listening multiple choice, reading with signs, menus and messages, and a 50-character writing task.</p>
     <p class="small" style="margin-top:6px">${total}+ questions and ${PLC.write.length} writing prompts. Every set picks questions you have not seen yet.</p></div></section>
-  <section class="card" style="display:grid;gap:10px"><h3>Full mock exam</h3><p class="muted small" style="margin:0">6 listening questions, 8 sign/menu/table questions and 6 message questions, then one writing task. No answers until the end and each recording plays once, just like the real thing.</p>
+  <section class="card" style="display:grid;gap:10px"><h3>Full mock exam</h3><p class="muted small" style="margin:0">6 listening questions, 8 sign/menu/table questions and 6 message questions, then one writing task. No answers until the end. You can replay each recording as many times as you like.</p>
     <div><button class="primary" data-plc="mock">Start mock exam</button></div></section>
   <section style="display:grid;gap:10px"><h3>Practice one part</h3><div class="grid">
     ${tile("listen","听 Listening","Parts 1A and 1B: 6 questions, English and Chinese questions",`<span class="small">Latest ${pctTag(st.L.last)} · Best ${pctTag(st.L.best)}</span>`)}
@@ -1506,16 +1516,16 @@ function plcRunScreen(){
   const seq=P.items.map((_,k)=>`<i class="${k<P.i?"done":k===P.i?"cur":""}"></i>`).join("");
   const qHTML=sc.qs.map((q,qi)=>`<div class="pq" data-qi="${qi}"><div class="prompt"><span class="muted small" style="font:600 .8rem var(--display)">Question ${plcQNum(P,P.i,qi)} of ${total}</span><br>${listen&&!ISCJK.test(q.q)?esc(q.q):rbx(q.q)}</div>
     <div class="opts">${q.o.map((t,j)=>`<button data-j="${j}" class="${ISCJK.test(t)?"zh":""}">${rbx(t)}</button>`).join("")}</div><div class="pfb"></div></div>`).join("");
-  const audio=listen?`<div class="row"><button class="primary" id="plcPlay" ${P.exam&&P.played[P.i]?"disabled":""}>🔊 ${P.exam?"Play (once)":"Play"}</button><button class="ghost" id="plcStopB" hidden>Stop</button>
+  const audio=listen?`<div class="row"><button class="primary" id="plcPlay" >🔊 Play</button><button class="ghost" id="plcStopB" hidden>Stop</button>
      <label class="small row" style="gap:6px">Speed <select id="plcRate"><option value="0.85">Normal</option><option value="0.65">Slow</option></select></label>${P.exam?"":`<button class="ghost" id="plcTx">Show text</button>`}<span class="small muted" id="plcSt"></span></div>
      <div class="small muted">You hear the setting in English once, the passage in Chinese twice, then the question${sc.qs.length>1?"s":""}.</div><div id="plcTxt" class="sent" hidden>${rb(sc.zh)}<div class="muted small" style="margin-top:4px">${esc(sc.en)}</div></div>`:"";
-  app.innerHTML=`<div class="roundhead"><button class="ghost" id="plcQuit" aria-label="Quit">✕</button><div class="seq">${seq}</div><span class="tag">${esc(PLC_NAMES[P.kind])}</span></div>
+  app.innerHTML=`<div class="roundhead"><button class="ghost" id="plcQuit" aria-label="Quit">✕</button><div class="seq tst">${seq}</div><span class="tag">${esc(PLC_NAMES[P.kind])}</span></div>
     <div class="card" style="display:grid;gap:12px">${listen?`<div class="muted"><b>Setting:</b> ${esc(sc.set)}</div>${audio}`:STIM[sc.stim.t](sc.stim)}${qHTML}</div><div id="plcNextBox"></div>`;
   $("#plcQuit").onclick=()=>{ plcStop(); S.view.plc={screen:"menu"}; render(); };
   if(listen){
     $("#plcRate").value=String(LS.get("m8.plc.rate",.85)); $("#plcRate").onchange=e=>LS.set("m8.plc.rate",+e.target.value);
     const go=()=>{ const ok=plcPlay(sc,s=>{ const st=$("#plcSt"); if(!st) return; st.textContent=s==="playing"?"Playing…":""; $("#plcStopB").hidden=s!=="playing"; if(s==="done"&&P.exam){} });
-      if(!ok){ flash("Audio is not available here, so the text is shown."); $("#plcTxt").hidden=false; return; } P.played[P.i]=true; if(P.exam) $("#plcPlay").disabled=true; };
+      if(!ok){ flash("Audio is not available here, so the text is shown."); $("#plcTxt").hidden=false; return; } P.played[P.i]=true; };
     $("#plcPlay").onclick=go; $("#plcStopB").onclick=()=>{ plcStop(); $("#plcSt").textContent=""; $("#plcStopB").hidden=true; };
     if($("#plcTx")) $("#plcTx").onclick=()=>{ $("#plcTxt").hidden=false; };
   }
@@ -1790,7 +1800,7 @@ function renderBenchmark(){
   <section class="hero" style="grid-template-columns:auto 1fr">${monkey("cheer",110)}<div><h2>${ttl("Benchmark 1 practice","w")}</h2><p>Six different practice versions of Benchmark 1. Each has 6 listening questions, 19 reading questions with signs, schedules, messages and notes, and one writing task of at least 50 characters.</p>
     <p class="small" style="margin-top:6px">Some questions go a little beyond what we have studied, just like the real test. Use the context and the clues you know.</p></div></section>
   <section style="display:grid;gap:10px"><h3>Choose a version</h3><div class="grid">${tiles}</div></section>
-  <div class="notice small"><b>How it works.</b> In test mode each listening passage plays twice, you cannot replay it, and you see your score and answers at the end. In practice mode you can replay, show the text, and see each answer right away. Pinyin appears above Chinese text; turn the Pinyin switch off in the top bar to practice like the test.</div>`;
+  <div class="notice small"><b>How it works.</b> Each listening passage plays twice every time you press Play, and you can replay it as many times as you want. In test mode you see your score and answers at the end. In practice mode you can also show the text and see each answer right away. Pinyin appears above Chinese text; turn the Pinyin switch off in the top bar to practice like the test.</div>`;
   $("#bmBack").onclick=()=>{ S.view={obj:null,tab:"learn",vocab:null}; render(); window.scrollTo(0,0); };
   $("#bmPr").onchange=e=>LS.set("m8.bm.practice",e.target.checked);
   app.querySelectorAll("[data-bm]").forEach(b=>b.onclick=()=>bmStart(b.dataset.bm));
@@ -1805,16 +1815,16 @@ function bmRun(){
   const seq=items.map((_,k)=>`<i class="${k<B.i?"done":k===B.i?"cur":""}"></i>`).join("");
   const qHTML=sc.qs.map((q,qi)=>`<div class="pq" data-qi="${qi}"><div class="prompt"><span class="muted small" style="font:600 .8rem var(--display)">Question ${bmQNum(B,B.i,qi)} of ${total}</span><br>${ISCJK.test(q.q)?rbx(q.q):esc(q.q)}</div>
     <div class="opts">${q.o.map((t,j)=>`<button data-j="${j}" class="${ISCJK.test(t)?"zh":""}">${rbx(t)}</button>`).join("")}</div><div class="pfb"></div></div>`).join("");
-  const audio=listen?`<div class="row"><button class="primary" id="bmPlay" ${!B.practice&&B.played[B.i]?"disabled":""}>🔊 ${B.practice?"Play":"Play (twice, once only)"}</button><button class="ghost" id="bmStopB" hidden>Stop</button>
+  const audio=listen?`<div class="row"><button class="primary" id="bmPlay" >🔊 Play</button><button class="ghost" id="bmStopB" hidden>Stop</button>
      <label class="small row" style="gap:6px">Speed <select id="bmRate"><option value="0.85">Normal</option><option value="0.65">Slow</option></select></label>${B.practice?`<button class="ghost" id="bmTx">Show text</button>`:""}<span class="small muted" id="bmSt"></span></div>
-     <div class="small muted">You will hear the passage in Chinese twice. You will not see the Chinese. Then answer the question.</div><div id="bmTxt" class="sent" hidden>${rb(sc.zh)}</div>`:"";
-  app.innerHTML=`<div class="roundhead"><button class="ghost" id="bmQuit" aria-label="Quit">✕</button><div class="seq">${seq}</div><span class="tag">Version ${B.ver.id} · ${esc(sc.part)}</span></div>
+     <div class="small muted">Each time you press Play you hear the passage in Chinese twice. You can play it as many times as you like. You will not see the Chinese. Then answer the question.</div><div id="bmTxt" class="sent" hidden>${rb(sc.zh)}</div>`:"";
+  app.innerHTML=`<div class="roundhead"><button class="ghost" id="bmQuit" aria-label="Quit">✕</button><div class="seq tst">${seq}</div><span class="tag">Version ${B.ver.id} · ${esc(sc.part)}</span></div>
     <div class="card" style="display:grid;gap:12px">${listen?audio:bmStimHTML(sc.stim)}${qHTML}</div><div id="bmNextBox"></div>`;
   $("#bmQuit").onclick=()=>{ bmStop(); S.view.bm={screen:"menu"}; render(); };
   if(listen){
     $("#bmRate").value=String(LS.get("m8.plc.rate",.85)); $("#bmRate").onchange=e=>LS.set("m8.plc.rate",+e.target.value);
     $("#bmPlay").onclick=()=>{ const ok=bmPlay(sc.zh,s=>{ const st=$("#bmSt"); if(!st) return; st.textContent=s==="playing"?"Playing…":""; const sb=$("#bmStopB"); if(sb) sb.hidden=s!=="playing"; });
-      if(!ok){ flash("Audio is not available here, so the text is shown."); $("#bmTxt").hidden=false; return; } B.played[B.i]=true; if(!B.practice) $("#bmPlay").disabled=true; };
+      if(!ok){ flash("Audio is not available here, so the text is shown."); $("#bmTxt").hidden=false; return; } B.played[B.i]=true; };
     $("#bmStopB").onclick=()=>{ bmStop(); $("#bmSt").textContent=""; $("#bmStopB").hidden=true; };
     if($("#bmTx")) $("#bmTx").onclick=()=>{ $("#bmTxt").hidden=false; };
   }
